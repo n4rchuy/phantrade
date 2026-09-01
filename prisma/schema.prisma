@@ -1,0 +1,130 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum OrderType {
+  buy_limit
+  buy_stop
+  sell_limit
+  sell_stop
+}
+
+enum OrderStatus {
+  pending
+  open
+  closed
+  expired
+  cancelled
+}
+
+enum Direction {
+  BUY
+  SELL
+}
+
+enum LogLevel {
+  info
+  warn
+  error
+}
+
+model Signal {
+  id                 String    @id @default(cuid())
+  telegramMessageId  String    @unique @map("telegram_message_id")
+  rawMessage         String    @map("raw_message")
+  direction          Direction
+  entryPrices        Float[]   @map("entry_prices")
+  sl                 Float
+  tp1Pips            Float     @map("tp1_pips")
+  tp2Pips            Float     @map("tp2_pips")
+  receivedAt         DateTime  @default(now()) @map("received_at")
+  editedAt           DateTime? @map("edited_at")
+
+  orders Order[]
+
+  @@map("signals")
+}
+
+model Order {
+  id          String      @id @default(cuid())
+  signalId    String      @map("signal_id")
+  signal      Signal      @relation(fields: [signalId], references: [id])
+  mt5Ticket   String?     @map("mt5_ticket")
+  orderType   OrderType   @map("order_type")
+  entryPrice  Float       @map("entry_price")
+  slPrice     Float       @map("sl_price")
+  tpPrice     Float       @map("tp_price")
+  lot         Float       @default(0.01)
+  status      OrderStatus @default(pending)
+  openAt      DateTime?   @map("open_at")
+  closeAt     DateTime?   @map("close_at")
+  profitLoss  Float?      @map("profit_loss")
+  createdAt   DateTime    @default(now()) @map("created_at")
+
+  journalEntry JournalEntry?
+
+  @@index([signalId])
+  @@index([mt5Ticket])
+  @@map("orders")
+}
+
+model JournalEntry {
+  id      String @id @default(cuid())
+  orderId String @unique @map("order_id")
+  order   Order  @relation(fields: [orderId], references: [id])
+
+  spread Float
+
+  ma50M1  Float @map("ma50_m1")
+  ma50M5  Float @map("ma50_m5")
+  ma50M30 Float @map("ma50_m30")
+  ma50H4  Float @map("ma50_h4")
+
+  ma200M1  Float @map("ma200_m1")
+  ma200M5  Float @map("ma200_m5")
+  ma200M30 Float @map("ma200_m30")
+  ma200H4  Float @map("ma200_h4")
+
+  volumeM1  Float @map("volume_m1")
+  volumeM5  Float @map("volume_m5")
+  volumeM30 Float @map("volume_m30")
+  volumeH4  Float @map("volume_h4")
+
+  stochMainM1  Float @map("stoch_main_m1")
+  stochMainM5  Float @map("stoch_main_m5")
+  stochMainM30 Float @map("stoch_main_m30")
+  stochMainH4  Float @map("stoch_main_h4")
+
+  stochSignalM1  Float @map("stoch_signal_m1")
+  stochSignalM5  Float @map("stoch_signal_m5")
+  stochSignalM30 Float @map("stoch_signal_m30")
+  stochSignalH4  Float @map("stoch_signal_h4")
+
+  high5cM1  Float @map("high_5c_m1")
+  high5cM5  Float @map("high_5c_m5")
+  high5cM30 Float @map("high_5c_m30")
+  high5cH4  Float @map("high_5c_h4")
+
+  low5cM1  Float @map("low_5c_m1")
+  low5cM5  Float @map("low_5c_m5")
+  low5cM30 Float @map("low_5c_m30")
+  low5cH4  Float @map("low_5c_h4")
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@map("journal_entries")
+}
+
+model SystemLog {
+  id        String   @id @default(cuid())
+  timestamp DateTime @default(now())
+  level     LogLevel
+  message   String
+
+  @@map("system_logs")
+}
